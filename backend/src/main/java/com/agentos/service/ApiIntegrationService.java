@@ -91,6 +91,7 @@ public class ApiIntegrationService {
         if (connector == null) throw new IllegalArgumentException("That API service is not configured for this account.");
         ApiOperation operation = connector.operations().get(operationName);
         if (operation == null) throw new IllegalArgumentException("That API operation is not configured for this account.");
+        rejectPrivateResolution(connector.baseUri().getHost());
 
         Map<String, Object> query = objectMap(input.get("query"), "Query parameters must be an object.");
         URI uri = buildUri(connector.baseUri(), operation, query);
@@ -303,15 +304,29 @@ public class ApiIntegrationService {
     private static void rejectPrivateHost(String host) {
         String normalized = host.toLowerCase(Locale.ROOT);
         if (normalized.equals("localhost") || normalized.endsWith(".localhost") || normalized.endsWith(".local")
-                || normalized.endsWith(".internal") || normalized.endsWith(".test")) {
+                || normalized.endsWith(".internal") || normalized.endsWith(".test")
+                || (!normalized.contains(".") && !normalized.contains(":"))) {
             throw new IllegalStateException("API service hosts must be public HTTPS hosts.");
         }
+        if (!normalized.matches("[0-9.]+") && !normalized.contains(":")) return;
         try {
-            for (InetAddress address : InetAddress.getAllByName(host)) {
-                if (isNonPublicAddress(address)) throw new IllegalStateException("API service hosts cannot resolve to local or private IP addresses.");
+            InetAddress address = InetAddress.getByName(normalized.replace("[", "").replace("]", ""));
+            if (isNonPublicAddress(address)) throw new IllegalStateException("API service hosts cannot use local or private IP addresses.");
+        } catch (UnknownHostException exception) {
+            throw new IllegalStateException("API service host must be a valid public hostname or IP address.", exception);
+        }
+    }
+
+    private static void rejectPrivateResolution(String host) {
+        try {
+            String normalizedHost = host.replace("[", "").replace("]", "");
+            for (InetAddress address : InetAddress.getAllByName(normalizedHost)) {
+                if (isNonPublicAddress(address)) {
+                    throw new IllegalStateException("API service hosts cannot resolve to local or private IP addresses.");
+                }
             }
         } catch (UnknownHostException exception) {
-            throw new IllegalStateException("API service host could not be resolved during startup.", exception);
+            throw new IllegalStateException("The configured API service host could not be resolved.", exception);
         }
     }
 
