@@ -36,8 +36,14 @@ public class CapabilityCatalogService {
                 "Set OLLAMA_API_KEY and grant web.search_web to each account that may use live search. Queries are sent to Ollama's hosted search API.", implemented));
         if (!tools.webSearchConfigured()) webSearch.put("status", "requires_configuration");
         catalog.add(Map.copyOf(webSearch));
-        catalog.add(connector("browser", "Browser control", "Operate a browser running on a user's own computer.", "Requires a paired local AgentOS companion; the cloud server cannot reach a user's laptop.",
-                List.of("open_browser_page", "capture_browser_page", "click_browser_element")));
+        if (tools.browserConnected()) {
+            catalog.add(implemented("browser", "Browser control", "Navigate approved sites, capture visible page text, and click by exact visible text in the paired local browser.",
+                    "The per-tenant HTTPS host allowlist applies on both the server and the companion. Browser data stays on the user's computer except page text requested by the user.", implemented));
+        } else {
+            catalog.add(connector("browser", "Browser control", "Navigate approved sites and operate a private browser profile on the user's own computer.",
+                    "Configure exact public HTTPS hosts in AGENTOS_COMPANION_CONFIG, install the companion's Chromium browser, and keep the companion running.",
+                    List.of("open_browser_page", "capture_browser_page", "click_browser_element")));
+        }
         if (tools.terminalConnected()) {
             catalog.add(implemented("terminal", "Terminal", "Run fixed, administrator-approved commands on the connected local computer.",
                     "Commands and arguments are fixed by the companion's local configuration and run in its configured working directory.", implemented));

@@ -2,6 +2,8 @@
   "serverUrl": "https://agentos.example.com",
   "apiKey": "paste-the-user-api-key-here",
   "workingDirectory": "C:\\Users\\rohan\\Projects",
+  "browserAllowedHosts": ["example.com"],
+  "browserHeadless": false,
   "terminalCommands": {
     "git_status": {
       "description": "Show the current Git working tree status",

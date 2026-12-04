@@ -1,13 +1,18 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isPublicHostAllowed } from "./browser-security.mjs";
 
 const MAX_CAPTURE_CHARS = 5_000;
+const MAX_PAGE_TEXT_CHARS = 8_000;
 const POLL_WAIT_SECONDS = 15;
 const companionDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const configPath = path.resolve(process.env.AGENTOS_COMPANION_CONFIG ?? path.join(companionDirectory, "agentos-companion.config.json"));
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(companionDirectory, ".browser-cache");
+const { chromium } = await import("playwright");
 
 function validateConfig(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Companion configuration must be a JSON object.");
@@ -31,11 +36,19 @@ function validateConfig(value) {
     const timeout = command.timeoutSeconds ?? 30;
     if (!Number.isInteger(timeout) || timeout < 1 || timeout > 60) throw new Error(`Command '${id}' timeout must be 1-60 seconds.`);
   }
+  const browserAllowedHosts = value.browserAllowedHosts ?? [];
+  if (!Array.isArray(browserAllowedHosts) || browserAllowedHosts.length > 50
+      || browserAllowedHosts.some((host) => typeof host !== "string" || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host))) {
+    throw new Error("browserAllowedHosts must contain exact public DNS hostnames.");
+  }
+  if (value.browserHeadless !== undefined && typeof value.browserHeadless !== "boolean") throw new Error("browserHeadless must be true or false.");
   return {
     serverUrl: serverUrl.toString().replace(/\/$/, ""),
     apiKey: value.apiKey.trim(),
     workingDirectory: path.resolve(value.workingDirectory),
     terminalCommands,
+    browserAllowedHosts: [...new Set(browserAllowedHosts.map((host) => host.toLowerCase()))],
+    browserHeadless: value.browserHeadless ?? false,
   };
 }
 
@@ -99,6 +112,79 @@ function runCommand(config, commandId) {
   });
 }
 
+let browserContext;
+let browserPage;
+async function ensureBrowser(config) {
+  if (!browserContext) {
+    const accountProfile = createHash("sha256").update(config.apiKey).digest("hex").slice(0, 20);
+    const profile = path.join(companionDirectory, "browser-profile", accountProfile);
+    browserContext = await chromium.launchPersistentContext(profile, {
+      headless: config.browserHeadless,
+      acceptDownloads: false,
+      serviceWorkers: "block",
+      viewport: { width: 1365, height: 900 },
+    });
+    browserContext.setDefaultTimeout(5_000);
+    browserContext.setDefaultNavigationTimeout(25_000);
+    await browserContext.route("**/*", async (route) => {
+      const rawUrl = route.request().url();
+      if (rawUrl === "about:blank" || rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) return route.continue();
+      try {
+        const url = new URL(rawUrl);
+        const safe = url.protocol === "https:" && (!url.port || url.port === "443")
+          && await isPublicHostAllowed(url.hostname.toLowerCase(), config.browserAllowedHosts);
+        if (!safe) return route.abort("blockedbyclient");
+        return route.continue();
+      } catch {
+        return route.abort("blockedbyclient");
+      }
+    });
+    browserContext.on("page", (page) => { browserPage = page; });
+    browserPage = browserContext.pages()[0] ?? await browserContext.newPage();
+  }
+  return browserPage;
+}
+
+async function capturePage(page) {
+  const title = (await page.title()).slice(0, 300);
+  const url = page.url().slice(0, 2_048);
+  const text = (await page.locator("body").innerText({ timeout: 5_000 }).catch(() => "")).slice(0, MAX_PAGE_TEXT_CHARS);
+  return { title, url, visibleText: text, truncated: text.length >= MAX_PAGE_TEXT_CHARS };
+}
+
+async function executeBrowserTask(config, task) {
+  if (task.tool === "open_browser_page") {
+    const rawUrl = task.input?.url;
+    if (typeof rawUrl !== "string") throw new Error("The server sent an invalid browser URL.");
+    const url = new URL(rawUrl);
+    if (url.protocol !== "https:" || (url.port && url.port !== "443")
+        || !await isPublicHostAllowed(url.hostname.toLowerCase(), config.browserAllowedHosts)) {
+      throw new Error("This page is not in the companion's local HTTPS host allowlist.");
+    }
+    const page = await ensureBrowser(config);
+    await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
+    return { success: true, data: await capturePage(page) };
+  }
+  if (task.tool === "capture_browser_page") {
+    if (!browserPage || browserPage.isClosed()) throw new Error("Open an approved browser page first.");
+    return { success: true, data: await capturePage(browserPage) };
+  }
+  if (task.tool === "click_browser_element") {
+    if (!browserPage || browserPage.isClosed()) throw new Error("Open an approved browser page first.");
+    const text = task.input?.text;
+    if (typeof text !== "string" || text.length < 1 || text.length > 200) throw new Error("The server sent invalid element text.");
+    const links = browserPage.getByRole("link", { name: text, exact: true });
+    const buttons = browserPage.getByRole("button", { name: text, exact: true });
+    const linkCount = await links.count();
+    const buttonCount = await buttons.count();
+    if (linkCount + buttonCount !== 1) throw new Error("The exact text must match one visible link or button.");
+    await (linkCount === 1 ? links : buttons).click();
+    await browserPage.waitForLoadState("domcontentloaded", { timeout: 3_000 }).catch(() => {});
+    return { success: true, data: await capturePage(browserPage) };
+  }
+  throw new Error("The local companion does not implement that browser operation.");
+}
+
 async function executeTask(config, task, state) {
   if (task.tool === "run_approved_command") {
     const commandId = task.input?.command_id;
@@ -109,6 +195,9 @@ async function executeTask(config, task, state) {
   }
   if (task.tool === "read_command_output") {
     return { success: true, data: state.lastOutput ? { ...state.lastOutput } : { available: false } };
+  }
+  if (["open_browser_page", "capture_browser_page", "click_browser_element"].includes(task.tool)) {
+    return executeBrowserTask(config, task);
   }
   throw new Error("The local companion does not implement that operation.");
 }

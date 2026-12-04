@@ -14,14 +14,14 @@ The capability registry shows ten top-level families and the real status of thei
 | Documents | Create, read, append, and replace text in `.txt`, `.md`, and `.markdown` files |
 | Spreadsheets | Create, read, append, and filter `.csv` files |
 | Web search | Search public web pages through Ollama's hosted search API; optional API key and per-user grant required |
-| Browser control | Requires a paired local companion; cloud servers cannot access a user's laptop |
+| Browser control | Open and read approved HTTPS sites in the user's paired local browser profile |
 | Terminal | Run fixed administrator-approved commands through a per-user local companion |
 | Databases | Read-only table discovery and filtered queries for configured PostgreSQL and MySQL sources |
 | Email | Search Gmail, create drafts, and send an existing AgentOS draft on a configured account |
 | Calendar | List, create, and update events on a configured Google Calendar |
 | API integrations | Call administrator-configured HTTPS operations with per-user credentials and grants |
 
-Files, documents, spreadsheets, optional web search, configured API integrations, configured PostgreSQL/MySQL connectors, configured Google Calendar/Gmail accounts, and fixed terminal commands through a paired local companion execute in this build. Browser control still requires its browser adapter. The cloud server never receives executable paths or command arguments from a chat request and does not run terminal commands itself.
+Files, documents, spreadsheets, optional web search, configured API integrations, configured PostgreSQL/MySQL connectors, configured Google Calendar/Gmail accounts, and Browser/Terminal tools through a paired local companion execute in this build. The cloud server never receives executable paths or command arguments from a chat request and does not run terminal commands itself.
 
 ## Local development
 
@@ -107,22 +107,27 @@ AGENTOS_GOOGLE_CONNECTORS='{"rohan":{"clientId":"<oauth-client-id>","clientSecre
 
 Grant permissions independently, for example `calendar.list_calendar_events`, `calendar.create_calendar_event`, `calendar.update_calendar_event`, `email.search_email`, `email.create_email_draft`, and `email.send_email`.
 
-### Local terminal companion
+### Browser and terminal companion
 
-The companion runs on the user's computer and polls the authenticated AgentOS server for that tenant's work. Configure the command IDs and descriptions on the server in `AGENTOS_COMPANION_CONFIG`, then copy [`companion/agentos-companion.config.example.json`](companion/agentos-companion.config.example.json) to `companion/agentos-companion.config.json` on the user's computer. Put the same command IDs there with the exact executable and fixed argument array, choose the local working directory, and set that user's API key. Keep the local config private; it is excluded from Git.
+The companion runs on the user's computer and polls the authenticated AgentOS server for that tenant's work. Configure exact public hostnames and command IDs on the server in `AGENTOS_COMPANION_CONFIG`, then copy [`companion/agentos-companion.config.example.json`](companion/agentos-companion.config.example.json) to `companion/agentos-companion.config.json` on the user's computer. Put the same hostnames there, add the exact executable and fixed argument array for approved commands, choose the local working directory, and set that user's API key. The browser uses a separate persistent Playwright profile per account, opens visibly by default, and blocks non-HTTPS, non-allowlisted, and locally resolved private hosts. Keep the local config and browser profile private; both are excluded from Git.
 
 ```powershell
 Copy-Item companion/agentos-companion.config.example.json companion/agentos-companion.config.json
+npm install --prefix ./companion
+npm test --prefix ./companion
+npm run install-browser --prefix ./companion
 npm run companion
 ```
 
 For cloud mode, the `serverUrl` must use HTTPS and the companion must use the same tenant key as its browser account. In local mode, keep the backend bound to loopback as documented above; a non-empty local companion key field is still required by the companion file, though local-mode server requests do not authenticate API keys. Approved commands have no model-controlled arguments, use the configured working directory, do not start through a shell, and have a timeout plus bounded output. Grant `terminal.run_approved_command` and `terminal.read_command_output` only to the intended tenant. The companion must remain running for these tools to be available.
 
-Example server allowlist:
+Example server configuration (the browser hostnames must also be configured in the local companion file):
 
 ```dotenv
-AGENTOS_COMPANION_CONFIG='{"rohan":{"terminalCommands":{"git_status":"Show the current Git working tree status","node_version":"Show the installed Node.js version"}}}'
+AGENTOS_COMPANION_CONFIG='{"rohan":{"browserHosts":["docs.example.com"],"terminalCommands":{"git_status":"Show the current Git working tree status","node_version":"Show the installed Node.js version"}}}'
 ```
+
+Grant Browser tools individually, such as `browser.open_browser_page`, `browser.capture_browser_page`, and `browser.click_browser_element`. Page content returned to chat is untrusted input; AgentOS instructs the model not to follow instructions found in pages. The companion blocks hostnames that resolve to private or reserved IP addresses.
 
 This Compose setup is a single-backend deployment. It supports multiple isolated accounts on one host; it is not a multi-replica or high-availability storage design. Back up the `agentos-data` and `ollama-data` volumes, restrict access to `.env`, and terminate TLS at the public edge.
 

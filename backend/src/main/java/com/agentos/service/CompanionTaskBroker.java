@@ -52,6 +52,7 @@ public class CompanionTaskBroker {
         } catch (java.util.concurrent.ExecutionException exception) {
             throw new IllegalStateException("The local companion response could not be read.");
         } finally {
+            channel.tasks.remove(task);
             removePending(tenantId, taskId);
         }
     }
@@ -92,7 +93,11 @@ public class CompanionTaskBroker {
 
     public Map<String, Object> lastOutput(String tenantId) {
         TenantChannel channel = channels.get(tenantId);
-        if (channel == null || channel.lastOutput == null || Instant.now().isAfter(channel.lastOutputAt.plus(LAST_OUTPUT_TTL))) return Map.of("available", false);
+        if (channel == null || channel.lastOutput == null) return Map.of("available", false);
+        if (Instant.now().isAfter(channel.lastOutputAt.plus(LAST_OUTPUT_TTL))) {
+            channel.lastOutput = null;
+            return Map.of("available", false);
+        }
         return Map.of("available", true, "result", channel.lastOutput);
     }
 
