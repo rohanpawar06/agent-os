@@ -50,8 +50,14 @@ public class CapabilityCatalogService {
         }
         catalog.add(connector("email", "Email", "Search mail, create drafts, and send messages.", "Requires a per-user OAuth connection and send permission.",
                 List.of("search_email", "create_email_draft", "send_email")));
-        catalog.add(connector("calendar", "Calendar", "Read and manage calendar events.", "Requires a per-user calendar OAuth connection.",
-                List.of("list_calendar_events", "create_calendar_event", "update_calendar_event")));
+        if (tools.calendarConfigured()) {
+            catalog.add(implemented("calendar", "Calendar", "List, create, and update events in the connected Google Calendar.",
+                    "Per-user OAuth refresh-token connection. Viewing, creating, and updating events each require their own calendar.* permission.", implemented));
+        } else {
+            catalog.add(connector("calendar", "Calendar", "List, create, and update events in a connected Google Calendar.",
+                    "Set AGENTOS_GOOGLE_CONNECTORS with per-user Google OAuth client credentials and a refresh token. Grant only the needed calendar.* permissions.",
+                    List.of("list_calendar_events", "create_calendar_event", "update_calendar_event")));
+        }
         if (tools.apiIntegrationsConfigured()) {
             catalog.add(implemented("integrations", "API integrations", "Call the HTTPS API operations configured for this account.",
                     "Services, paths, methods, query parameter names, and headers are configured by the deployment administrator per tenant. Arbitrary URLs and redirects are blocked.", implemented));

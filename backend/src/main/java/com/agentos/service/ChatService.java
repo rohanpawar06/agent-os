@@ -455,6 +455,14 @@ public class ChatService {
                     && optionalArray(input.get("columns")) && optionalArray(input.get("filters"))
                     && optionalText(input.get("order_by")) && optionalText(input.get("direction"))
                     && optionalNumber(input.get("limit")) && optionalNumber(input.get("offset"));
+            case "list_calendar_events" -> optionalText(input.get("time_min")) && optionalText(input.get("time_max"))
+                    && optionalNumber(input.get("max_results"));
+            case "create_calendar_event" -> nonBlankText(input.get("summary")) && nonBlankText(input.get("start"))
+                    && nonBlankText(input.get("end")) && optionalText(input.get("description"))
+                    && optionalText(input.get("location")) && optionalText(input.get("send_updates"));
+            case "update_calendar_event" -> nonBlankText(input.get("event_id")) && optionalText(input.get("summary"))
+                    && optionalText(input.get("start")) && optionalText(input.get("end"))
+                    && optionalText(input.get("description")) && optionalText(input.get("location"));
             default -> false;
         };
     }
@@ -496,6 +504,9 @@ public class ChatService {
             case "call_approved_api" -> "Approved API operation completed:\n\n" + objectMapper.valueToTree(output.data()).toString();
             case "list_database_tables", "describe_database_table", "read_database_table" ->
                     "Database operation completed:\n\n" + objectMapper.valueToTree(output.data()).toString();
+            case "list_calendar_events" -> "Calendar events loaded:\n\n" + objectMapper.valueToTree(output.data()).toString();
+            case "create_calendar_event" -> "Calendar event created:\n\n" + objectMapper.valueToTree(output.data()).toString();
+            case "update_calendar_event" -> "Calendar event updated:\n\n" + objectMapper.valueToTree(output.data()).toString();
             case "create_directory" -> "Directory created successfully: " + path;
             case "write_file" -> "File written successfully: " + path;
             case "create_document" -> "Document created successfully: " + path;
@@ -551,6 +562,9 @@ public class ChatService {
             case "list_database_tables" -> "List database tables";
             case "describe_database_table" -> "Describe database table";
             case "read_database_table" -> "Read database table";
+            case "list_calendar_events" -> "List calendar events";
+            case "create_calendar_event" -> "Create calendar event";
+            case "update_calendar_event" -> "Update calendar event";
             default -> tool;
         };
     }
@@ -560,6 +574,10 @@ public class ChatService {
         if ("call_approved_api".equals(tool)) return input.get("service") + "." + input.get("operation");
         if (tool.endsWith("_database_tables")) return String.valueOf(input.get("service"));
         if (tool.endsWith("_database_table")) return input.get("service") + ": " + input.get("table");
+        if (tool.endsWith("_calendar_events")) return "Calendar range from " + input.getOrDefault("time_min", "now");
+        if (tool.equals("create_calendar_event") || tool.equals("update_calendar_event")) {
+            return String.valueOf(input.getOrDefault("summary", input.getOrDefault("event_id", "Calendar event")));
+        }
         Object path = input.getOrDefault("path", input.getOrDefault("name", input.get("destination")));
         return path instanceof String text ? text : "Perform " + tool;
     }

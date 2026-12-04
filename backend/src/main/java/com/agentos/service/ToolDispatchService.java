@@ -22,18 +22,20 @@ public class ToolDispatchService {
     private final WebSearchService webSearch;
     private final ApiIntegrationService apiIntegrations;
     private final DatabaseService databases;
+    private final GoogleCalendarService calendar;
     private final AgentOsAccessPolicy accessPolicy;
 
     @Autowired
     public ToolDispatchService(FileSystemService fileSystem, DocumentService documents, SpreadsheetService spreadsheets,
                               WebSearchService webSearch, ApiIntegrationService apiIntegrations,
-                              DatabaseService databases, AgentOsAccessPolicy accessPolicy) {
+                              DatabaseService databases, GoogleCalendarService calendar, AgentOsAccessPolicy accessPolicy) {
         this.fileSystem = fileSystem;
         this.documents = documents;
         this.spreadsheets = spreadsheets;
         this.webSearch = webSearch;
         this.apiIntegrations = apiIntegrations;
         this.databases = databases;
+        this.calendar = calendar;
         this.accessPolicy = accessPolicy;
     }
 
@@ -45,6 +47,7 @@ public class ToolDispatchService {
         this.webSearch = null;
         this.apiIntegrations = null;
         this.databases = null;
+        this.calendar = null;
         this.accessPolicy = null;
     }
 
@@ -56,6 +59,7 @@ public class ToolDispatchService {
         if (webSearch != null) webSearch.allTools().forEach(tool -> addEnabled(definitions, "web", tool));
         if (apiIntegrations != null) apiIntegrations.allTools().forEach(tool -> addEnabled(definitions, "integrations", tool));
         if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
+        if (calendar != null) calendar.allTools().forEach(tool -> addEnabled(definitions, "calendar", tool));
         return definitions.stream().filter(tool -> Boolean.TRUE.equals(tool.get("enabled"))).toList();
     }
 
@@ -71,6 +75,7 @@ public class ToolDispatchService {
         if (webSearch != null) webSearch.allTools().forEach(tool -> addEnabled(definitions, "web", tool));
         if (apiIntegrations != null) apiIntegrations.allTools().forEach(tool -> addEnabled(definitions, "integrations", tool));
         if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
+        if (calendar != null) calendar.allTools().forEach(tool -> addEnabled(definitions, "calendar", tool));
         return List.copyOf(definitions);
     }
 
@@ -86,6 +91,10 @@ public class ToolDispatchService {
         return databases != null && databases.configuredForCurrentTenant();
     }
 
+    public boolean calendarConfigured() {
+        return calendar != null && calendar.configuredForCurrentTenant();
+    }
+
     public boolean supports(String name) {
         return allImplementedTools().stream().anyMatch(tool -> name.equals(tool.get("name")));
     }
@@ -98,6 +107,9 @@ public class ToolDispatchService {
         if (apiIntegrations != null && "call_approved_api".equals(name)) return apiIntegrations.call(input);
         if (databases != null && Set.of("list_database_tables", "describe_database_table", "read_database_table").contains(name)) {
             return databases.execute(name, input);
+        }
+        if (calendar != null && Set.of("list_calendar_events", "create_calendar_event", "update_calendar_event").contains(name)) {
+            return calendar.execute(name, input);
         }
         throw new IllegalArgumentException("Unsupported AgentOS tool: " + name);
     }
@@ -112,6 +124,7 @@ public class ToolDispatchService {
             case "web" -> webSearchConfigured();
             case "integrations" -> apiIntegrationsConfigured();
             case "databases" -> databasesConfigured();
+            case "calendar" -> calendarConfigured();
             default -> true;
         };
         item.put("enabled", permissionGranted && configured);

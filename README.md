@@ -18,10 +18,10 @@ The capability registry shows ten top-level families and the real status of thei
 | Terminal | Requires a local companion and an explicit command allowlist |
 | Databases | Read-only table discovery and filtered queries for configured PostgreSQL and MySQL sources |
 | Email | Requires a per-user OAuth connector |
-| Calendar | Requires a per-user OAuth connector |
+| Calendar | List, create, and update events on a configured Google Calendar |
 | API integrations | Call administrator-configured HTTPS operations with per-user credentials and grants |
 
-Files, documents, spreadsheets, optional web search, configured API integrations, and configured PostgreSQL/MySQL connectors execute in this build. The remaining four appear as `Connector required` until their provider or local-runner adapters are implemented; entering credentials alone does not activate an unimplemented connector. No arbitrary shell command, browser, email, or arbitrary-URL call is exposed by the cloud server.
+Files, documents, spreadsheets, optional web search, configured API integrations, configured PostgreSQL/MySQL connectors, and configured Google Calendar accounts execute in this build. Browser control and terminal access require a paired local companion; email still requires its provider adapter. No arbitrary shell command, browser, email, or arbitrary-URL call is exposed by the cloud server.
 
 ## Local development
 
@@ -97,6 +97,16 @@ AGENTOS_DATABASE_CONNECTORS='{"rohan":{"reporting":{"provider":"postgresql","hos
 
 Use `local` instead of `rohan` for a local-mode connector. Add only the needed permissions, such as `databases.list_database_tables`, `databases.describe_database_table`, and `databases.read_database_table`.
 
+### Google Calendar
+
+Configure one OAuth account per tenant in `AGENTOS_GOOGLE_CONNECTORS`. Each account needs an OAuth client ID, client secret, refresh token, and optionally a Calendar ID (defaults to `primary`). Obtain the refresh token through Google's OAuth consent flow for the intended user and request the `https://www.googleapis.com/auth/calendar.events` scope. Store this configuration only in the deployment secret store or an access-restricted `.env`; AgentOS keeps short-lived access tokens in memory and refreshes them as needed. Event listing is bounded to 100 results and each account receives only its configured calendar. Creating and updating require separate grants; new invitations default to no notifications.
+
+```dotenv
+AGENTOS_GOOGLE_CONNECTORS='{"rohan":{"clientId":"<oauth-client-id>","clientSecret":"<secret>","refreshToken":"<user-refresh-token>","calendarId":"primary"}}'
+```
+
+Grant permissions independently, for example `calendar.list_calendar_events`, `calendar.create_calendar_event`, and `calendar.update_calendar_event`.
+
 This Compose setup is a single-backend deployment. It supports multiple isolated accounts on one host; it is not a multi-replica or high-availability storage design. Back up the `agentos-data` and `ollama-data` volumes, restrict access to `.env`, and terminate TLS at the public edge.
 
 ## API
@@ -105,9 +115,9 @@ All `/api/**` routes require `Authorization: Bearer <tenant-api-key>` in tenant 
 
 | Endpoint | Methods | Purpose |
 | --- | --- | --- |
-| `/api/chat` | POST | Chat and execute enabled filesystem, document, spreadsheet, database, and optional web-search tools |
+| `/api/chat` | POST | Chat and execute enabled filesystem, document, spreadsheet, database, calendar, and optional web-search tools |
 | `/api/files` | GET, POST | Browse and manage allowed files and folders |
-| `/api/tools/{name}` | POST | Execute an enabled document, spreadsheet, database, or approved API operation |
+| `/api/tools/{name}` | POST | Execute an enabled document, spreadsheet, database, calendar, or approved API operation |
 | `/api/status` | GET | Model health, ten-family capability registry, and security mode |
 | `/api/settings` | GET, POST | Inspect model settings; model changes are local-mode only |
 | `/api/memory` | GET, DELETE | Read or clear the current account's task memory |
