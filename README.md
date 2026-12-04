@@ -17,11 +17,11 @@ The capability registry shows ten top-level families and the real status of thei
 | Browser control | Requires a paired local companion; cloud servers cannot access a user's laptop |
 | Terminal | Requires a local companion and an explicit command allowlist |
 | Databases | Read-only table discovery and filtered queries for configured PostgreSQL and MySQL sources |
-| Email | Requires a per-user OAuth connector |
+| Email | Search Gmail, create drafts, and send an existing AgentOS draft on a configured account |
 | Calendar | List, create, and update events on a configured Google Calendar |
 | API integrations | Call administrator-configured HTTPS operations with per-user credentials and grants |
 
-Files, documents, spreadsheets, optional web search, configured API integrations, configured PostgreSQL/MySQL connectors, and configured Google Calendar accounts execute in this build. Browser control and terminal access require a paired local companion; email still requires its provider adapter. No arbitrary shell command, browser, email, or arbitrary-URL call is exposed by the cloud server.
+Files, documents, spreadsheets, optional web search, configured API integrations, configured PostgreSQL/MySQL connectors, and configured Google Calendar/Gmail accounts execute in this build. Browser control and terminal access require a paired local companion. No arbitrary shell command, browser control, or arbitrary-URL call is exposed by the cloud server.
 
 ## Local development
 
@@ -97,15 +97,15 @@ AGENTOS_DATABASE_CONNECTORS='{"rohan":{"reporting":{"provider":"postgresql","hos
 
 Use `local` instead of `rohan` for a local-mode connector. Add only the needed permissions, such as `databases.list_database_tables`, `databases.describe_database_table`, and `databases.read_database_table`.
 
-### Google Calendar
+### Google Calendar and Gmail
 
-Configure one OAuth account per tenant in `AGENTOS_GOOGLE_CONNECTORS`. Each account needs an OAuth client ID, client secret, refresh token, and optionally a Calendar ID (defaults to `primary`). Obtain the refresh token through Google's OAuth consent flow for the intended user and request the `https://www.googleapis.com/auth/calendar.events` scope. Store this configuration only in the deployment secret store or an access-restricted `.env`; AgentOS keeps short-lived access tokens in memory and refreshes them as needed. Event listing is bounded to 100 results and each account receives only its configured calendar. Creating and updating require separate grants; new invitations default to no notifications.
+Configure one OAuth account per tenant in `AGENTOS_GOOGLE_CONNECTORS`. Each account needs an OAuth client ID, client secret, refresh token, and optionally a Calendar ID (defaults to `primary`). Obtain the refresh token through Google's OAuth consent flow for the intended user. Request `https://www.googleapis.com/auth/calendar.events` for calendar actions and Gmail scopes (`https://www.googleapis.com/auth/gmail.readonly`, `https://www.googleapis.com/auth/gmail.compose`, and `https://www.googleapis.com/auth/gmail.send`) only for the corresponding email actions. Store this configuration only in the deployment secret store or an access-restricted `.env`; AgentOS keeps short-lived access tokens in memory and refreshes them as needed. Event and email reads are bounded. Creating and updating calendar events have separate grants; new calendar invitations default to no notifications. Email is created as a draft, then sending requires the draft ID and its own grant.
 
 ```dotenv
 AGENTOS_GOOGLE_CONNECTORS='{"rohan":{"clientId":"<oauth-client-id>","clientSecret":"<secret>","refreshToken":"<user-refresh-token>","calendarId":"primary"}}'
 ```
 
-Grant permissions independently, for example `calendar.list_calendar_events`, `calendar.create_calendar_event`, and `calendar.update_calendar_event`.
+Grant permissions independently, for example `calendar.list_calendar_events`, `calendar.create_calendar_event`, `calendar.update_calendar_event`, `email.search_email`, `email.create_email_draft`, and `email.send_email`.
 
 This Compose setup is a single-backend deployment. It supports multiple isolated accounts on one host; it is not a multi-replica or high-availability storage design. Back up the `agentos-data` and `ollama-data` volumes, restrict access to `.env`, and terminate TLS at the public edge.
 
@@ -115,9 +115,9 @@ All `/api/**` routes require `Authorization: Bearer <tenant-api-key>` in tenant 
 
 | Endpoint | Methods | Purpose |
 | --- | --- | --- |
-| `/api/chat` | POST | Chat and execute enabled filesystem, document, spreadsheet, database, calendar, and optional web-search tools |
+| `/api/chat` | POST | Chat and execute enabled filesystem, document, spreadsheet, database, calendar, email, and optional web-search tools |
 | `/api/files` | GET, POST | Browse and manage allowed files and folders |
-| `/api/tools/{name}` | POST | Execute an enabled document, spreadsheet, database, calendar, or approved API operation |
+| `/api/tools/{name}` | POST | Execute an enabled document, spreadsheet, database, calendar, email, or approved API operation |
 | `/api/status` | GET | Model health, ten-family capability registry, and security mode |
 | `/api/settings` | GET, POST | Inspect model settings; model changes are local-mode only |
 | `/api/memory` | GET, DELETE | Read or clear the current account's task memory |

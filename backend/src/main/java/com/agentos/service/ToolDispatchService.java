@@ -23,12 +23,14 @@ public class ToolDispatchService {
     private final ApiIntegrationService apiIntegrations;
     private final DatabaseService databases;
     private final GoogleCalendarService calendar;
+    private final GoogleEmailService email;
     private final AgentOsAccessPolicy accessPolicy;
 
     @Autowired
     public ToolDispatchService(FileSystemService fileSystem, DocumentService documents, SpreadsheetService spreadsheets,
                               WebSearchService webSearch, ApiIntegrationService apiIntegrations,
-                              DatabaseService databases, GoogleCalendarService calendar, AgentOsAccessPolicy accessPolicy) {
+                              DatabaseService databases, GoogleCalendarService calendar, GoogleEmailService email,
+                              AgentOsAccessPolicy accessPolicy) {
         this.fileSystem = fileSystem;
         this.documents = documents;
         this.spreadsheets = spreadsheets;
@@ -36,6 +38,7 @@ public class ToolDispatchService {
         this.apiIntegrations = apiIntegrations;
         this.databases = databases;
         this.calendar = calendar;
+        this.email = email;
         this.accessPolicy = accessPolicy;
     }
 
@@ -48,6 +51,7 @@ public class ToolDispatchService {
         this.apiIntegrations = null;
         this.databases = null;
         this.calendar = null;
+        this.email = null;
         this.accessPolicy = null;
     }
 
@@ -60,6 +64,7 @@ public class ToolDispatchService {
         if (apiIntegrations != null) apiIntegrations.allTools().forEach(tool -> addEnabled(definitions, "integrations", tool));
         if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
         if (calendar != null) calendar.allTools().forEach(tool -> addEnabled(definitions, "calendar", tool));
+        if (email != null) email.allTools().forEach(tool -> addEnabled(definitions, "email", tool));
         return definitions.stream().filter(tool -> Boolean.TRUE.equals(tool.get("enabled"))).toList();
     }
 
@@ -76,6 +81,7 @@ public class ToolDispatchService {
         if (apiIntegrations != null) apiIntegrations.allTools().forEach(tool -> addEnabled(definitions, "integrations", tool));
         if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
         if (calendar != null) calendar.allTools().forEach(tool -> addEnabled(definitions, "calendar", tool));
+        if (email != null) email.allTools().forEach(tool -> addEnabled(definitions, "email", tool));
         return List.copyOf(definitions);
     }
 
@@ -95,6 +101,10 @@ public class ToolDispatchService {
         return calendar != null && calendar.configuredForCurrentTenant();
     }
 
+    public boolean emailConfigured() {
+        return email != null && email.configuredForCurrentTenant();
+    }
+
     public boolean supports(String name) {
         return allImplementedTools().stream().anyMatch(tool -> name.equals(tool.get("name")));
     }
@@ -111,6 +121,9 @@ public class ToolDispatchService {
         if (calendar != null && Set.of("list_calendar_events", "create_calendar_event", "update_calendar_event").contains(name)) {
             return calendar.execute(name, input);
         }
+        if (email != null && Set.of("search_email", "create_email_draft", "send_email").contains(name)) {
+            return email.execute(name, input);
+        }
         throw new IllegalArgumentException("Unsupported AgentOS tool: " + name);
     }
 
@@ -125,6 +138,7 @@ public class ToolDispatchService {
             case "integrations" -> apiIntegrationsConfigured();
             case "databases" -> databasesConfigured();
             case "calendar" -> calendarConfigured();
+            case "email" -> emailConfigured();
             default -> true;
         };
         item.put("enabled", permissionGranted && configured);

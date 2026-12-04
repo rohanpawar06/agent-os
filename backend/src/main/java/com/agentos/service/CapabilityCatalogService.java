@@ -48,8 +48,14 @@ public class CapabilityCatalogService {
                     "Set AGENTOS_DATABASE_CONNECTORS with per-tenant host, credentials, TLS mode, and explicit schema.table allowlists; grant only the needed databases.* permissions.",
                     List.of("list_database_tables", "describe_database_table", "read_database_table")));
         }
-        catalog.add(connector("email", "Email", "Search mail, create drafts, and send messages.", "Requires a per-user OAuth connection and send permission.",
-                List.of("search_email", "create_email_draft", "send_email")));
+        if (tools.emailConfigured()) {
+            catalog.add(implemented("email", "Email", "Search Gmail, create drafts, and send an existing draft.",
+                    "Per-user OAuth connection. Search, draft creation, and sending each require a separate email.* permission. Sending is limited to an existing AgentOS draft.", implemented));
+        } else {
+            catalog.add(connector("email", "Email", "Search Gmail, create drafts, and send an existing draft.",
+                    "Set AGENTOS_GOOGLE_CONNECTORS with per-user OAuth credentials and Gmail scopes. Grant only the needed email.* permissions.",
+                    List.of("search_email", "create_email_draft", "send_email")));
+        }
         if (tools.calendarConfigured()) {
             catalog.add(implemented("calendar", "Calendar", "List, create, and update events in the connected Google Calendar.",
                     "Per-user OAuth refresh-token connection. Viewing, creating, and updating events each require their own calendar.* permission.", implemented));
