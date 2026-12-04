@@ -27,12 +27,25 @@ Files, documents, spreadsheets, optional web search, configured API integrations
 
 Requirements: Node.js 20+, Java 21+, Maven, and Ollama.
 
+From the repository folder, install the dependencies once:
+
+```powershell
+npm ci
+npm ci --prefix ./agent-core
+npm ci --prefix ./mcp-servers/filesystem
+npm ci --prefix ./frontend
+```
+
+Download the configured model once, then start the backend and browser UI together:
+
 ```powershell
 ollama pull qwen3.5:9b
 npm run dev
 ```
 
-For stronger answers, choose a tool-capable model that fits the computer's available memory, install it with Ollama, then set `OLLAMA_MODEL` to its installed name. Qwen3.5 is one option supported by current Ollama releases; larger variants generally need more memory. AgentOS passes configurable thinking to supported Qwen3 and DeepSeek-R1 models. Set `AGENTOS_CONTEXT_TOKENS` only when the machine has enough memory for the larger context. No model is downloaded automatically by AgentOS. Before I install or download a model for you, provide the absolute folder where Ollama should store it.
+Keep the terminal open while AgentOS is running. Open the local address printed there in Brave; it is usually `http://127.0.0.1:3000`. Press Ctrl+C in the terminal to stop both services. If you use Browser or Terminal tools, also install the companion dependencies and Chromium using the steps in [Browser and terminal companion](#browser-and-terminal-companion).
+
+For stronger answers, choose a tool-capable model that fits the computer's available memory, install it with Ollama, then set `OLLAMA_MODEL` to its installed name. Qwen3.5 is one option supported by current Ollama releases; larger variants generally need more memory. AgentOS passes configurable thinking to supported Qwen3 and DeepSeek-R1 models. Set `AGENTOS_CONTEXT_TOKENS` only when the machine has enough memory for the larger context. AgentOS does not download models automatically. Set Ollama's `OLLAMA_MODELS` location before downloading if you want model files stored outside its default folder.
 
 More capable local models can improve reasoning and instruction following. They do not provide live web facts by themselves. To enable current web search, create an Ollama account/API key, set `OLLAMA_API_KEY`, and grant `web.search_web` to the intended tenant. This uses Ollama's hosted search API: search queries are sent to Ollama, while chat and file operations remain local. Leave the key empty to keep web search disabled. See the [Ollama web-search documentation](https://github.com/ollama/ollama/blob/main/docs/capabilities/web-search.mdx).
 
@@ -113,8 +126,7 @@ The companion runs on the user's computer and polls the authenticated AgentOS se
 
 ```powershell
 Copy-Item companion/agentos-companion.config.example.json companion/agentos-companion.config.json
-npm install --prefix ./companion
-npm test --prefix ./companion
+npm ci --prefix ./companion
 npm run install-browser --prefix ./companion
 npm run companion
 ```
