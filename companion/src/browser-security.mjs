@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
 const dnsCache = new Map();
+const IPV6_BLOCKED_PREFIXES = [["2001::", 23], ["2001:2::", 48], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]];
 
 export function isPrivateAddress(address) {
   const type = isIP(address);
@@ -16,15 +17,24 @@ export function isPrivateAddress(address) {
       || (a === 203 && b === 0 && c === 113) || a >= 224;
   }
   if (type === 6) {
-    const words = expandIpv6(address);
-    if (!words) return true;
-    const value = words.reduce((total, word) => (total << 16n) | BigInt(word), 0n);
+    const value = ipv6Value(address);
+    if (value === null) return true;
     const topThreeBits = value >> 125n;
-    const first32 = value >> 96n;
-    return topThreeBits !== 1n || first32 === 0x20010db8n || first32 === 0x20010000n
-      || (value >> 112n) === 0x2002n;
+    return topThreeBits !== 1n || IPV6_BLOCKED_PREFIXES.some(([prefix, bits]) => inIpv6Prefix(value, prefix, bits));
   }
   return true;
+}
+
+function ipv6Value(address) {
+  const words = expandIpv6(address);
+  return words ? words.reduce((total, word) => (total << 16n) | BigInt(word), 0n) : null;
+}
+
+function inIpv6Prefix(value, prefix, bits) {
+  const prefixValue = ipv6Value(prefix);
+  if (prefixValue === null) return true;
+  const shift = BigInt(128 - bits);
+  return (value >> shift) === (prefixValue >> shift);
 }
 
 function expandIpv6(address) {
@@ -47,17 +57,35 @@ function expandIpv6(address) {
   return words.map((word) => Number.parseInt(word, 16));
 }
 
-export async function isPublicHostAllowed(host, allowedHosts, resolver = lookup) {
-  if (!allowedHosts.includes(host)) return false;
+export async function publicAddressesForHost(host, allowedHosts, resolver = lookup) {
+  if (!allowedHosts.includes(host)) return [];
   const cached = dnsCache.get(host);
-  if (cached && Date.now() < cached.expiresAt) return cached.allowed;
+  if (cached && Date.now() < cached.expiresAt) return cached.addresses;
   try {
     const addresses = await resolver(host, { all: true, verbatim: true });
-    const allowed = addresses.length > 0 && addresses.every(({ address }) => !isPrivateAddress(address));
-    dnsCache.set(host, { allowed, expiresAt: Date.now() + 30_000 });
-    return allowed;
+    const publicAddresses = addresses.map(({ address }) => address).filter((address) => !isPrivateAddress(address));
+    const safe = addresses.length > 0 && publicAddresses.length === addresses.length;
+    const result = safe ? [...new Set(publicAddresses)] : [];
+    dnsCache.set(host, { addresses: result, expiresAt: Date.now() + 30_000 });
+    return result;
   } catch {
-    dnsCache.set(host, { allowed: false, expiresAt: Date.now() + 10_000 });
-    return false;
+    dnsCache.set(host, { addresses: [], expiresAt: Date.now() + 10_000 });
+    return [];
   }
+}
+
+export async function isPublicHostAllowed(host, allowedHosts, resolver = lookup) {
+  return (await publicAddressesForHost(host, allowedHosts, resolver)).length > 0;
+}
+
+export async function buildHostResolverRules(allowedHosts, resolver = lookup) {
+  const rules = [];
+  for (const host of allowedHosts) {
+    const addresses = await publicAddressesForHost(host, allowedHosts, resolver);
+    if (!addresses.length) throw new Error(`The browser host '${host}' did not resolve exclusively to public addresses.`);
+    const address = addresses.find((item) => isIP(item) === 4) ?? addresses[0];
+    const mappedAddress = isIP(address) === 6 ? `[${address}]` : address;
+    rules.push(`MAP ${host} ${mappedAddress}`);
+  }
+  return rules.join(",");
 }

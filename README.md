@@ -127,7 +127,7 @@ Example server configuration (the browser hostnames must also be configured in t
 AGENTOS_COMPANION_CONFIG='{"rohan":{"browserHosts":["docs.example.com"],"terminalCommands":{"git_status":"Show the current Git working tree status","node_version":"Show the installed Node.js version"}}}'
 ```
 
-Grant Browser tools individually, such as `browser.open_browser_page`, `browser.capture_browser_page`, and `browser.click_browser_element`. Page content returned to chat is untrusted input; AgentOS instructs the model not to follow instructions found in pages. The companion blocks hostnames that resolve to private or reserved IP addresses.
+Grant Browser tools individually, such as `browser.open_browser_page`, `browser.capture_browser_page`, and `browser.click_browser_element`. Page content returned to chat is untrusted input; AgentOS instructs the model not to follow instructions found in pages. The companion rejects hostnames that resolve to private or reserved IP addresses and pins Chromium to the public addresses that passed the check.
 
 This Compose setup is a single-backend deployment. It supports multiple isolated accounts on one host; it is not a multi-replica or high-availability storage design. Back up the `agentos-data` and `ollama-data` volumes, restrict access to `.env`, and terminate TLS at the public edge.
 

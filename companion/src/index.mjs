@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isPublicHostAllowed } from "./browser-security.mjs";
+import { buildHostResolverRules, isPublicHostAllowed } from "./browser-security.mjs";
 
 const MAX_CAPTURE_CHARS = 5_000;
 const MAX_PAGE_TEXT_CHARS = 8_000;
@@ -118,11 +118,13 @@ async function ensureBrowser(config) {
   if (!browserContext) {
     const accountProfile = createHash("sha256").update(config.apiKey).digest("hex").slice(0, 20);
     const profile = path.join(companionDirectory, "browser-profile", accountProfile);
+    const resolverRules = await buildHostResolverRules(config.browserAllowedHosts);
     browserContext = await chromium.launchPersistentContext(profile, {
       headless: config.browserHeadless,
       acceptDownloads: false,
       serviceWorkers: "block",
       viewport: { width: 1365, height: 900 },
+      args: [`--host-resolver-rules=${resolverRules}`],
     });
     browserContext.setDefaultTimeout(5_000);
     browserContext.setDefaultNavigationTimeout(25_000);
