@@ -24,6 +24,7 @@ agentos:
   api-connectors: ${AGENTOS_API_CONNECTORS:}
   database-connectors: ${AGENTOS_DATABASE_CONNECTORS:}
   google-connectors: ${AGENTOS_GOOGLE_CONNECTORS:}
+  companion-config: ${AGENTOS_COMPANION_CONFIG:}
   workspace-path: ${AGENTOS_WORKSPACE_PATH:}
   desktop-path: ${AGENTOS_DESKTOP_PATH:}
   data-dir: ${AGENTOS_DATA_DIR:}

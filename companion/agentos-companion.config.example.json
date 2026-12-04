@@ -1,0 +1,19 @@
+{
+  "serverUrl": "https://agentos.example.com",
+  "apiKey": "paste-the-user-api-key-here",
+  "workingDirectory": "C:\\Users\\rohan\\Projects",
+  "terminalCommands": {
+    "git_status": {
+      "description": "Show the current Git working tree status",
+      "executable": "git",
+      "args": ["status", "--short"],
+      "timeoutSeconds": 15
+    },
+    "node_version": {
+      "description": "Show the installed Node.js version",
+      "executable": "node",
+      "args": ["--version"],
+      "timeoutSeconds": 10
+    }
+  }
+}

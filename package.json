@@ -11,7 +11,8 @@
     "backend:dev": "mvn -f backend/pom.xml spring-boot:run",
     "backend:build": "mvn -f backend/pom.xml package",
     "backend:test": "mvn -f backend/pom.xml test",
-    "agent": "npm run agent --prefix ./agent-core --"
+    "agent": "npm run agent --prefix ./agent-core --",
+    "companion": "npm start --prefix ./companion"
   },
   "repository": { "type": "git", "url": "git+https://github.com/rohanpawar06/agent-os.git" },
   "keywords": ["agents", "ollama", "mcp"],

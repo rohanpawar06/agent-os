@@ -38,8 +38,14 @@ public class CapabilityCatalogService {
         catalog.add(Map.copyOf(webSearch));
         catalog.add(connector("browser", "Browser control", "Operate a browser running on a user's own computer.", "Requires a paired local AgentOS companion; the cloud server cannot reach a user's laptop.",
                 List.of("open_browser_page", "capture_browser_page", "click_browser_element")));
-        catalog.add(connector("terminal", "Terminal", "Run approved commands on a user's own computer.", "Requires a local companion and explicit command allowlist; arbitrary shell execution is not exposed by the cloud server.",
-                List.of("run_approved_command", "read_command_output")));
+        if (tools.terminalConnected()) {
+            catalog.add(implemented("terminal", "Terminal", "Run fixed, administrator-approved commands on the connected local computer.",
+                    "Commands and arguments are fixed by the companion's local configuration and run in its configured working directory.", implemented));
+        } else {
+            catalog.add(connector("terminal", "Terminal", "Run fixed, administrator-approved commands on a user's own computer.",
+                    "Configure AGENTOS_COMPANION_CONFIG and pair the local companion. Each command ID maps to fixed executable arguments on that computer; arbitrary shell input is not sent.",
+                    List.of("run_approved_command", "read_command_output")));
+        }
         if (tools.databasesConfigured()) {
             catalog.add(implemented("databases", "Databases", "Discover, describe, and read rows from allowlisted PostgreSQL or MySQL tables.",
                     "Read-only access only. Configure an explicit per-tenant table allowlist and use a database account with SELECT-only privileges.", implemented));

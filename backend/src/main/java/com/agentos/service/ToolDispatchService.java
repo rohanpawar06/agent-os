@@ -24,13 +24,14 @@ public class ToolDispatchService {
     private final DatabaseService databases;
     private final GoogleCalendarService calendar;
     private final GoogleEmailService email;
+    private final TerminalToolService terminal;
     private final AgentOsAccessPolicy accessPolicy;
 
     @Autowired
     public ToolDispatchService(FileSystemService fileSystem, DocumentService documents, SpreadsheetService spreadsheets,
                               WebSearchService webSearch, ApiIntegrationService apiIntegrations,
                               DatabaseService databases, GoogleCalendarService calendar, GoogleEmailService email,
-                              AgentOsAccessPolicy accessPolicy) {
+                              TerminalToolService terminal, AgentOsAccessPolicy accessPolicy) {
         this.fileSystem = fileSystem;
         this.documents = documents;
         this.spreadsheets = spreadsheets;
@@ -39,6 +40,7 @@ public class ToolDispatchService {
         this.databases = databases;
         this.calendar = calendar;
         this.email = email;
+        this.terminal = terminal;
         this.accessPolicy = accessPolicy;
     }
 
@@ -52,6 +54,7 @@ public class ToolDispatchService {
         this.databases = null;
         this.calendar = null;
         this.email = null;
+        this.terminal = null;
         this.accessPolicy = null;
     }
 
@@ -65,6 +68,7 @@ public class ToolDispatchService {
         if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
         if (calendar != null) calendar.allTools().forEach(tool -> addEnabled(definitions, "calendar", tool));
         if (email != null) email.allTools().forEach(tool -> addEnabled(definitions, "email", tool));
+        if (terminal != null) terminal.allTools().forEach(tool -> addEnabled(definitions, "terminal", tool));
         return definitions.stream().filter(tool -> Boolean.TRUE.equals(tool.get("enabled"))).toList();
     }
 
@@ -82,6 +86,7 @@ public class ToolDispatchService {
         if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
         if (calendar != null) calendar.allTools().forEach(tool -> addEnabled(definitions, "calendar", tool));
         if (email != null) email.allTools().forEach(tool -> addEnabled(definitions, "email", tool));
+        if (terminal != null) terminal.allTools().forEach(tool -> addEnabled(definitions, "terminal", tool));
         return List.copyOf(definitions);
     }
 
@@ -105,6 +110,14 @@ public class ToolDispatchService {
         return email != null && email.configuredForCurrentTenant();
     }
 
+    public boolean terminalConnected() {
+        return terminal != null && terminal.connectedForCurrentTenant();
+    }
+
+    public boolean terminalConfigured() {
+        return terminal != null && terminal.configuredForCurrentTenant();
+    }
+
     public boolean supports(String name) {
         return allImplementedTools().stream().anyMatch(tool -> name.equals(tool.get("name")));
     }
@@ -124,6 +137,9 @@ public class ToolDispatchService {
         if (email != null && Set.of("search_email", "create_email_draft", "send_email").contains(name)) {
             return email.execute(name, input);
         }
+        if (terminal != null && Set.of("run_approved_command", "read_command_output").contains(name)) {
+            return terminal.execute(name, input);
+        }
         throw new IllegalArgumentException("Unsupported AgentOS tool: " + name);
     }
 
@@ -139,6 +155,7 @@ public class ToolDispatchService {
             case "databases" -> databasesConfigured();
             case "calendar" -> calendarConfigured();
             case "email" -> emailConfigured();
+            case "terminal" -> terminalConnected();
             default -> true;
         };
         item.put("enabled", permissionGranted && configured);
