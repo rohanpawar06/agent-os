@@ -449,6 +449,12 @@ public class ChatService {
                     && (input.get("max_results") == null || input.get("max_results") instanceof Number);
             case "call_approved_api" -> nonBlankText(input.get("service")) && nonBlankText(input.get("operation"))
                     && optionalObject(input.get("query")) && optionalObjectOrArray(input.get("body"));
+            case "list_database_tables" -> nonBlankText(input.get("service")) && optionalText(input.get("schema"));
+            case "describe_database_table" -> nonBlankText(input.get("service")) && nonBlankText(input.get("table"));
+            case "read_database_table" -> nonBlankText(input.get("service")) && nonBlankText(input.get("table"))
+                    && optionalArray(input.get("columns")) && optionalArray(input.get("filters"))
+                    && optionalText(input.get("order_by")) && optionalText(input.get("direction"))
+                    && optionalNumber(input.get("limit")) && optionalNumber(input.get("offset"));
             default -> false;
         };
     }
@@ -469,6 +475,14 @@ public class ChatService {
         return value == null || value instanceof Map<?, ?> || value instanceof List<?>;
     }
 
+    private boolean optionalArray(Object value) {
+        return value == null || value instanceof List<?>;
+    }
+
+    private boolean optionalNumber(Object value) {
+        return value == null || value instanceof Number;
+    }
+
     private String describe(Action action, FileSystemService.ToolOutput output) {
         String path = string(action.input().get("path"));
         if (path == null) path = string(action.input().get("name"));
@@ -480,6 +494,8 @@ public class ChatService {
             case "search_files" -> describeSearch(output.data());
             case "search_web" -> describeWebSearch(output.data());
             case "call_approved_api" -> "Approved API operation completed:\n\n" + objectMapper.valueToTree(output.data()).toString();
+            case "list_database_tables", "describe_database_table", "read_database_table" ->
+                    "Database operation completed:\n\n" + objectMapper.valueToTree(output.data()).toString();
             case "create_directory" -> "Directory created successfully: " + path;
             case "write_file" -> "File written successfully: " + path;
             case "create_document" -> "Document created successfully: " + path;
@@ -532,6 +548,9 @@ public class ChatService {
             case "filter_spreadsheet" -> "Filter spreadsheet";
             case "search_web" -> "Search the web";
             case "call_approved_api" -> "Call approved API";
+            case "list_database_tables" -> "List database tables";
+            case "describe_database_table" -> "Describe database table";
+            case "read_database_table" -> "Read database table";
             default -> tool;
         };
     }
@@ -539,6 +558,8 @@ public class ChatService {
     private String descriptionFor(String tool, Map<String, Object> input) {
         if ("search_web".equals(tool)) return String.valueOf(input.get("query"));
         if ("call_approved_api".equals(tool)) return input.get("service") + "." + input.get("operation");
+        if (tool.endsWith("_database_tables")) return String.valueOf(input.get("service"));
+        if (tool.endsWith("_database_table")) return input.get("service") + ": " + input.get("table");
         Object path = input.getOrDefault("path", input.getOrDefault("name", input.get("destination")));
         return path instanceof String text ? text : "Perform " + tool;
     }

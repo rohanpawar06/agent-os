@@ -16,12 +16,12 @@ The capability registry shows ten top-level families and the real status of thei
 | Web search | Search public web pages through Ollama's hosted search API; optional API key and per-user grant required |
 | Browser control | Requires a paired local companion; cloud servers cannot access a user's laptop |
 | Terminal | Requires a local companion and an explicit command allowlist |
-| Databases | Requires a per-user database connector and least-privilege credentials |
+| Databases | Read-only table discovery and filtered queries for configured PostgreSQL and MySQL sources |
 | Email | Requires a per-user OAuth connector |
 | Calendar | Requires a per-user OAuth connector |
 | API integrations | Call administrator-configured HTTPS operations with per-user credentials and grants |
 
-Files, documents, spreadsheets, optional web search, and configured API integrations execute in this build. The remaining five appear as `Connector required` until their provider or local-runner adapters are implemented; entering credentials alone does not activate an unimplemented connector. No arbitrary shell command, browser, email, database, or arbitrary-URL call is exposed by the cloud server.
+Files, documents, spreadsheets, optional web search, configured API integrations, and configured PostgreSQL/MySQL connectors execute in this build. The remaining four appear as `Connector required` until their provider or local-runner adapters are implemented; entering credentials alone does not activate an unimplemented connector. No arbitrary shell command, browser, email, or arbitrary-URL call is exposed by the cloud server.
 
 ## Local development
 
@@ -53,6 +53,7 @@ The Compose deployment runs the UI, Spring API, and Ollama. Only the UI port is 
 3. Add that user's allowed tool names to `AGENTOS_TOOL_GRANTS`. Grants default to deny. Avoid granting delete operations unless the account needs them.
    To allow live web search, set `OLLAMA_API_KEY` and add `web.search_web` to that user's grant list.
    To allow an approved API connector, add `integrations.call_approved_api` and configure only that tenant's services in `AGENTOS_API_CONNECTORS`.
+   To allow database tools, configure an explicit table allowlist in `AGENTOS_DATABASE_CONNECTORS` and grant the needed `databases.*` operations.
 4. Start the deployment and install the model:
 
    ```powershell
@@ -84,6 +85,18 @@ AGENTOS_API_CONNECTORS='{"rohan":{"weather":{"baseUrl":"https://api.example.com/
 
 For local mode, use `local` as the tenant ID. Cloud mode requires an exact tenant ID that also has a key in `AGENTOS_TENANT_KEYS`; grant `integrations.call_approved_api` only to the accounts that need it.
 
+### Read-only database connectors
+
+`AGENTOS_DATABASE_CONNECTORS` maps each tenant to named PostgreSQL or MySQL sources. Each source uses a fixed host, database, username, password, TLS mode, and a required list of `schema.table` names. AgentOS exposes table listing, column descriptions, and a filtered read tool; it does not accept SQL text or perform writes. Queries use prepared values, fixed identifiers from the table allowlist, bounded row/column counts, a read-only JDBC connection pool, and per-tool grants. Use a dedicated database account with SELECT-only privileges as an additional boundary. Remote database connectors must use TLS; `sslMode: "disable"` is allowed only for a local-mode database on loopback.
+
+Example configuration:
+
+```dotenv
+AGENTOS_DATABASE_CONNECTORS='{"rohan":{"reporting":{"provider":"postgresql","host":"db.example.com","port":5432,"database":"reports","username":"agentos_reader","password":"<secret>","sslMode":"verify-full","tables":["public.customers","public.orders"]}}}'
+```
+
+Use `local` instead of `rohan` for a local-mode connector. Add only the needed permissions, such as `databases.list_database_tables`, `databases.describe_database_table`, and `databases.read_database_table`.
+
 This Compose setup is a single-backend deployment. It supports multiple isolated accounts on one host; it is not a multi-replica or high-availability storage design. Back up the `agentos-data` and `ollama-data` volumes, restrict access to `.env`, and terminate TLS at the public edge.
 
 ## API
@@ -92,9 +105,9 @@ All `/api/**` routes require `Authorization: Bearer <tenant-api-key>` in tenant 
 
 | Endpoint | Methods | Purpose |
 | --- | --- | --- |
-| `/api/chat` | POST | Chat and execute enabled filesystem, document, spreadsheet, and optional web-search tools |
+| `/api/chat` | POST | Chat and execute enabled filesystem, document, spreadsheet, database, and optional web-search tools |
 | `/api/files` | GET, POST | Browse and manage allowed files and folders |
-| `/api/tools/{name}` | POST | Execute an enabled document, spreadsheet, or approved API operation |
+| `/api/tools/{name}` | POST | Execute an enabled document, spreadsheet, database, or approved API operation |
 | `/api/status` | GET | Model health, ten-family capability registry, and security mode |
 | `/api/settings` | GET, POST | Inspect model settings; model changes are local-mode only |
 | `/api/memory` | GET, DELETE | Read or clear the current account's task memory |

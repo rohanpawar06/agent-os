@@ -40,8 +40,14 @@ public class CapabilityCatalogService {
                 List.of("open_browser_page", "capture_browser_page", "click_browser_element")));
         catalog.add(connector("terminal", "Terminal", "Run approved commands on a user's own computer.", "Requires a local companion and explicit command allowlist; arbitrary shell execution is not exposed by the cloud server.",
                 List.of("run_approved_command", "read_command_output")));
-        catalog.add(connector("databases", "Databases", "Inspect and query a database connection.", "Requires a per-user database connector and least-privilege database credentials.",
-                List.of("inspect_database", "query_database")));
+        if (tools.databasesConfigured()) {
+            catalog.add(implemented("databases", "Databases", "Discover, describe, and read rows from allowlisted PostgreSQL or MySQL tables.",
+                    "Read-only access only. Configure an explicit per-tenant table allowlist and use a database account with SELECT-only privileges.", implemented));
+        } else {
+            catalog.add(connector("databases", "Databases", "Discover, describe, and read rows from configured PostgreSQL or MySQL sources.",
+                    "Set AGENTOS_DATABASE_CONNECTORS with per-tenant host, credentials, TLS mode, and explicit schema.table allowlists; grant only the needed databases.* permissions.",
+                    List.of("list_database_tables", "describe_database_table", "read_database_table")));
+        }
         catalog.add(connector("email", "Email", "Search mail, create drafts, and send messages.", "Requires a per-user OAuth connection and send permission.",
                 List.of("search_email", "create_email_draft", "send_email")));
         catalog.add(connector("calendar", "Calendar", "Read and manage calendar events.", "Requires a per-user calendar OAuth connection.",

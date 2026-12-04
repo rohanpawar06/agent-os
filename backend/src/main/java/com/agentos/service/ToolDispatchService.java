@@ -21,17 +21,19 @@ public class ToolDispatchService {
     private final SpreadsheetService spreadsheets;
     private final WebSearchService webSearch;
     private final ApiIntegrationService apiIntegrations;
+    private final DatabaseService databases;
     private final AgentOsAccessPolicy accessPolicy;
 
     @Autowired
     public ToolDispatchService(FileSystemService fileSystem, DocumentService documents, SpreadsheetService spreadsheets,
                               WebSearchService webSearch, ApiIntegrationService apiIntegrations,
-                              AgentOsAccessPolicy accessPolicy) {
+                              DatabaseService databases, AgentOsAccessPolicy accessPolicy) {
         this.fileSystem = fileSystem;
         this.documents = documents;
         this.spreadsheets = spreadsheets;
         this.webSearch = webSearch;
         this.apiIntegrations = apiIntegrations;
+        this.databases = databases;
         this.accessPolicy = accessPolicy;
     }
 
@@ -42,6 +44,7 @@ public class ToolDispatchService {
         this.spreadsheets = null;
         this.webSearch = null;
         this.apiIntegrations = null;
+        this.databases = null;
         this.accessPolicy = null;
     }
 
@@ -52,6 +55,7 @@ public class ToolDispatchService {
         if (spreadsheets != null) spreadsheets.allTools().forEach(tool -> addEnabled(definitions, "spreadsheets", tool));
         if (webSearch != null) webSearch.allTools().forEach(tool -> addEnabled(definitions, "web", tool));
         if (apiIntegrations != null) apiIntegrations.allTools().forEach(tool -> addEnabled(definitions, "integrations", tool));
+        if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
         return definitions.stream().filter(tool -> Boolean.TRUE.equals(tool.get("enabled"))).toList();
     }
 
@@ -66,6 +70,7 @@ public class ToolDispatchService {
         if (spreadsheets != null) spreadsheets.allTools().forEach(tool -> addEnabled(definitions, "spreadsheets", tool));
         if (webSearch != null) webSearch.allTools().forEach(tool -> addEnabled(definitions, "web", tool));
         if (apiIntegrations != null) apiIntegrations.allTools().forEach(tool -> addEnabled(definitions, "integrations", tool));
+        if (databases != null) databases.allTools().forEach(tool -> addEnabled(definitions, "databases", tool));
         return List.copyOf(definitions);
     }
 
@@ -75,6 +80,10 @@ public class ToolDispatchService {
 
     public boolean apiIntegrationsConfigured() {
         return apiIntegrations != null && apiIntegrations.configuredForCurrentTenant();
+    }
+
+    public boolean databasesConfigured() {
+        return databases != null && databases.configuredForCurrentTenant();
     }
 
     public boolean supports(String name) {
@@ -87,6 +96,9 @@ public class ToolDispatchService {
         if (spreadsheets != null && spreadsheets.allTools().stream().anyMatch(tool -> name.equals(tool.get("name")))) return spreadsheets.execute(name, input);
         if (webSearch != null && "search_web".equals(name)) return webSearch.search(input);
         if (apiIntegrations != null && "call_approved_api".equals(name)) return apiIntegrations.call(input);
+        if (databases != null && Set.of("list_database_tables", "describe_database_table", "read_database_table").contains(name)) {
+            return databases.execute(name, input);
+        }
         throw new IllegalArgumentException("Unsupported AgentOS tool: " + name);
     }
 
@@ -99,6 +111,7 @@ public class ToolDispatchService {
         boolean configured = switch (capability) {
             case "web" -> webSearchConfigured();
             case "integrations" -> apiIntegrationsConfigured();
+            case "databases" -> databasesConfigured();
             default -> true;
         };
         item.put("enabled", permissionGranted && configured);
