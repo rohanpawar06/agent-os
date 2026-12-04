@@ -11,6 +11,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Service
 public class OllamaService {
@@ -57,7 +58,7 @@ public class OllamaService {
             }
             return names;
         } catch (RestClientException exception) {
-            throw unavailable(exception);
+            throw unavailable(defaultModel, exception);
         }
     }
 
@@ -76,7 +77,7 @@ public class OllamaService {
             }
             return content;
         } catch (RestClientException exception) {
-            throw unavailable(exception);
+            throw unavailable(model, exception);
         }
     }
 
@@ -114,7 +115,7 @@ public class OllamaService {
             }
             return Map.of("intent", "chat", "answer", content.trim());
         } catch (RestClientException exception) {
-            throw unavailable(exception);
+            throw unavailable(model, exception);
         }
     }
 
@@ -148,9 +149,23 @@ public class OllamaService {
         return List.copyOf(actions);
     }
 
-    private OllamaUnavailableException unavailable(Exception cause) {
-        return new OllamaUnavailableException(
-                "Cannot reach Ollama at " + baseUrl + ". Start Ollama and make sure " + defaultModel + " is installed.", cause);
+    private OllamaUnavailableException unavailable(String model, Exception cause) {
+        return new OllamaUnavailableException(failureMessage(baseUrl, model, cause), cause);
+    }
+
+    static String failureMessage(String baseUrl, String model, Exception cause) {
+        if (cause instanceof RestClientResponseException response) {
+            String body = response.getResponseBodyAsString();
+            String normalized = body.toLowerCase();
+            if (normalized.contains("model") && (normalized.contains("not found") || normalized.contains("not installed")
+                    || normalized.contains("does not exist"))) {
+                return "Ollama is running at " + baseUrl + ", but the selected model \"" + model
+                        + "\" is not installed. Install it with `ollama pull " + model + "`.";
+            }
+            return "Ollama returned HTTP " + response.getStatusCode().value() + " while using model \"" + model
+                    + "\". Check the Ollama model settings and try again.";
+        }
+        return "Cannot connect to Ollama at " + baseUrl + ". Start Ollama and make sure \"" + model + "\" is installed.";
     }
 
     public static class OllamaUnavailableException extends RuntimeException {
