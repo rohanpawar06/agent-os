@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createConnection } from "node:net";
 import { request as httpRequest } from "node:http";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 const isWindows = process.platform === "win32";
 const configuredApiBase = process.env.NEXT_PUBLIC_AGENTOS_API_URL;
@@ -67,12 +70,12 @@ function portAcceptsConnections(host, port) {
   });
 }
 
-function isAgentOsApiReady(port) {
+function isAgentOsApiReady(port, devInstanceId) {
   if (isWindows) {
-    const script = "$ErrorActionPreference = 'Stop'; try { $uri = 'http://127.0.0.1:' + $env:AGENTOS_PROBE_PORT + '/api/status'; $status = Invoke-RestMethod -Uri $uri -TimeoutSec 2; if ($status.apiVersion -eq 1) { exit 0 } } catch { }; exit 1";
+    const script = "$ErrorActionPreference = 'Stop'; try { $uri = 'http://127.0.0.1:' + $env:AGENTOS_PROBE_PORT + '/api/status'; $status = Invoke-RestMethod -Uri $uri -TimeoutSec 2; if ($status.apiVersion -eq 1 -and $status.devInstanceId -eq $env:AGENTOS_PROBE_INSTANCE_ID) { exit 0 } } catch { }; exit 1";
     return new Promise((resolve) => {
       const checker = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
-        env: { ...process.env, AGENTOS_PROBE_PORT: String(port) },
+        env: { ...process.env, AGENTOS_PROBE_PORT: String(port), AGENTOS_PROBE_INSTANCE_ID: devInstanceId },
         stdio: "ignore",
         windowsHide: true,
       });
@@ -86,7 +89,10 @@ function isAgentOsApiReady(port) {
       response.setEncoding("utf8");
       response.on("data", (chunk) => { body += chunk; });
       response.on("end", () => {
-        try { resolve(response.statusCode === 200 && JSON.parse(body).apiVersion === 1); }
+        try {
+          const status = JSON.parse(body);
+          resolve(response.statusCode === 200 && status.apiVersion === 1 && status.devInstanceId === devInstanceId);
+        }
         catch { resolve(false); }
       });
     });
@@ -99,7 +105,7 @@ function isAgentOsApiReady(port) {
 async function selectBackend() {
   for (let port = preferredBackendPort; port < preferredBackendPort + 20; port += 1) {
     if (!(await portAcceptsConnections("127.0.0.1", port))) return { port, existing: false };
-    if (await isAgentOsApiReady(port)) return { port, existing: true };
+    if (await isAgentOsApiReady(port, process.env.AGENTOS_DEV_INSTANCE_ID)) return { port, existing: true };
     if (configuredApiBase) throw new Error(`The configured API URL ${configuredApiBase} is occupied by a service that is not the current AgentOS backend.`);
     console.warn(`Port ${port} is occupied by another service; checking the next local port.`);
   }
@@ -114,7 +120,26 @@ async function selectFrontendPort() {
   throw new Error("No free local frontend port was found between the configured port and the next 20 ports.");
 }
 
+async function loadDevInstanceId() {
+  const instanceIdPath = path.resolve(".agentos-dev-instance-id");
+  try {
+    const existing = (await readFile(instanceIdPath, "utf8")).trim();
+    if (/^[0-9a-f-]{36}$/i.test(existing)) return existing;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  const created = randomUUID();
+  try {
+    await writeFile(instanceIdPath, `${created}\n`, { flag: "wx" });
+    return created;
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+    return (await readFile(instanceIdPath, "utf8")).trim();
+  }
+}
+
 try {
+  process.env.AGENTOS_DEV_INSTANCE_ID = await loadDevInstanceId();
   const selectedBackend = await selectBackend();
   backendPort = selectedBackend.port;
   apiBase = configuredApiBase ?? `http://127.0.0.1:${backendPort}`;
@@ -129,6 +154,7 @@ try {
       env: {
         ...process.env,
         AGENTOS_BACKEND_PORT: String(backendPort),
+        AGENTOS_DEV_INSTANCE_ID: process.env.AGENTOS_DEV_INSTANCE_ID,
         AGENTOS_FRONTEND_ORIGINS: process.env.AGENTOS_FRONTEND_ORIGINS ?? "http://127.0.0.1:*,http://localhost:*",
       },
     });

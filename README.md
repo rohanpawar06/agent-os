@@ -43,7 +43,7 @@ ollama pull qwen3.5:9b
 npm run dev
 ```
 
-Keep the terminal open while AgentOS is running. Open the local address printed there in Brave; it is usually `http://127.0.0.1:3000`. Press Ctrl+C in the terminal to stop both services. If you use Browser or Terminal tools, also install the companion dependencies and Chromium using the steps in [Browser and terminal companion](#browser-and-terminal-companion).
+Keep the terminal open while AgentOS is running. Open the local address printed there in Brave; it is usually `http://127.0.0.1:3000`. If another AgentOS copy is already running, the launcher chooses the next available ports and connects the UI to this checkout's backend. Press Ctrl+C in the terminal to stop both services. If you use Browser or Terminal tools, also install the companion dependencies and Chromium using the steps in [Browser and terminal companion](#browser-and-terminal-companion).
 
 For stronger answers, choose a tool-capable model that fits the computer's available memory, install it with Ollama, then set `OLLAMA_MODEL` to its installed name. Qwen3.5 is one option supported by current Ollama releases; larger variants generally need more memory. AgentOS passes configurable thinking to supported Qwen3 and DeepSeek-R1 models. Set `AGENTOS_CONTEXT_TOKENS` only when the machine has enough memory for the larger context. AgentOS does not download models automatically. Set Ollama's `OLLAMA_MODELS` location before downloading if you want model files stored outside its default folder.
 

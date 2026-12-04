@@ -9,3 +9,4 @@ npm-debug.log*
 companion/agentos-companion.config.json
 companion/browser-profile/
 companion/.browser-cache/
+.agentos-dev-instance-id

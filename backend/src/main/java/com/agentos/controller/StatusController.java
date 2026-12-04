@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,15 +25,18 @@ public class StatusController {
     private final SettingsService settings;
     private final CapabilityCatalogService capabilities;
     private final AgentOsAccessPolicy accessPolicy;
+    private final String devInstanceId;
 
     public StatusController(OllamaService ollama, FileSystemService fileSystem, MemoryService memory, SettingsService settings,
-                            CapabilityCatalogService capabilities, AgentOsAccessPolicy accessPolicy) {
+                            CapabilityCatalogService capabilities, AgentOsAccessPolicy accessPolicy,
+                            @Value("${agentos.dev-instance-id:}") String devInstanceId) {
         this.ollama = ollama;
         this.fileSystem = fileSystem;
         this.memory = memory;
         this.settings = settings;
         this.capabilities = capabilities;
         this.accessPolicy = accessPolicy;
+        this.devInstanceId = devInstanceId;
     }
 
     @GetMapping
@@ -54,7 +58,7 @@ public class StatusController {
         ollamaStatus.put("modelAvailable", modelAvailable);
         if (ollamaError != null) ollamaStatus.put("error", accessPolicy.tenantMode() ? "The configured model service is unavailable." : ollamaError);
         ollamaStatus.put("baseUrl", accessPolicy.tenantMode() ? "configured model service" : ollama.baseUrl());
-        return Map.of(
+        Map<String, Object> result = new java.util.LinkedHashMap<>(Map.of(
                 "success", true,
                 "apiVersion", 1,
                 "model", model,
@@ -65,7 +69,9 @@ public class StatusController {
                 "capabilities", capabilities.list(),
                 "security", capabilities.security(),
                 "memory", Map.of("connected", true, "storage", "local file", "records", memory.list().size()),
-                "checkedAt", Instant.now().toString());
+                "checkedAt", Instant.now().toString()));
+        if (!devInstanceId.isBlank()) result.put("devInstanceId", devInstanceId);
+        return result;
     }
 
     private static boolean modelMatches(String candidate, String selected) {

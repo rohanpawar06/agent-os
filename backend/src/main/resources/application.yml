@@ -28,6 +28,7 @@ agentos:
   workspace-path: ${AGENTOS_WORKSPACE_PATH:}
   desktop-path: ${AGENTOS_DESKTOP_PATH:}
   data-dir: ${AGENTOS_DATA_DIR:}
+  dev-instance-id: ${AGENTOS_DEV_INSTANCE_ID:}
   request-timeout-seconds: ${AGENTOS_LLM_TIMEOUT_SECONDS:120}
   auth:
     mode: ${AGENTOS_AUTH_MODE:local}
