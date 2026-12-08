@@ -53,7 +53,7 @@ Open the address printed by the launcher in Brave or another browser. The local 
 
 ## Internet deployment with Docker Compose
 
-The Compose deployment runs the UI, Spring API, and Ollama. Only the UI port is published. Put a TLS reverse proxy or a hosting provider's HTTPS endpoint in front of it; do not publish backend port `8080` or Ollama port `11434`.
+The Compose deployment runs the UI, Spring API, and Ollama. Only the UI port is published. The example pins Ollama to `0.40.21`; update `OLLAMA_IMAGE` deliberately when upgrading the model runtime. Put a TLS reverse proxy or a hosting provider's HTTPS endpoint in front of it; do not publish backend port `8080` or Ollama port `11434`.
 
 1. Copy `.env.example` to `.env` and set `AGENTOS_PUBLIC_ORIGIN` to the public UI origin.
 2. Generate an API key for each user:

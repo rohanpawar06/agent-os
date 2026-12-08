@@ -1,6 +1,6 @@
 services:
   ollama:
-    image: ollama/ollama:latest
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.21}
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
