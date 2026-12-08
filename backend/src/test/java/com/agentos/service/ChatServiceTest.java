@@ -93,6 +93,32 @@ class ChatServiceTest {
     }
 
     @Test
+    void correctsAMisroutedDirectoryListingWhenTheUserRequestsAFileWrite() throws Exception {
+        Path workspace = Files.createDirectories(temporaryDirectory.resolve("workspace"));
+        Path desktop = Files.createDirectories(temporaryDirectory.resolve("desktop"));
+        FileSystemService fileSystem = new FileSystemService(workspace, desktop);
+        OllamaService ollama = mock(OllamaService.class);
+        SettingsService settings = mock(SettingsService.class);
+        MemoryService memory = mock(MemoryService.class);
+        when(ollama.defaultModel()).thenReturn("qwen2.5");
+        when(ollama.chatWithTools(anyString(), anyList(), anyList())).thenReturn(Map.of(
+                "intent", "task",
+                "actions", List.of(Map.of("tool", "list_directory", "input", Map.of("path", ".")))));
+        when(settings.getSelectedModel("qwen2.5")).thenReturn("qwen2.5");
+        ChatService service = new ChatService(ollama, fileSystem, settings, memory,
+                JsonMapper.builder().build(), new ToolDispatchService(fileSystem));
+
+        var result = service.chat(new ChatRequest(
+                "Create a text file at workspace/AgentOS-smoke-check.txt with exactly this text: \"AgentOS tool flow passed.\"",
+                List.of()));
+
+        assertThat(result.get("success")).isEqualTo(true);
+        assertThat(Files.readString(workspace.resolve("AgentOS-smoke-check.txt")))
+                .isEqualTo("AgentOS tool flow passed.");
+        assertThat(result.get("answer").toString()).contains("workspace/AgentOS-smoke-check.txt");
+    }
+
+    @Test
     void addsRelevantSavedTaskOutcomesToTheModelContext() throws Exception {
         Path workspace = Files.createDirectories(temporaryDirectory.resolve("workspace"));
         Path desktop = Files.createDirectories(temporaryDirectory.resolve("desktop"));

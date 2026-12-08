@@ -241,10 +241,12 @@ public class FileSystemService {
         if (input == null || input.isBlank()) throw new IllegalArgumentException("Path cannot be empty.");
         String normalized = input.replace('\\', '/').replaceFirst("^\\./", "");
         boolean isDesktop = normalized.matches("(?i)^desktop(?:/.*)?$");
+        boolean isWorkspaceAlias = normalized.matches("(?i)^workspace(?:/.*)?$");
         if (isDesktop && paths != null && paths.tenantMode()) {
             throw new IllegalArgumentException("Desktop access is available only to a locally running AgentOS instance.");
         }
-        String relative = isDesktop ? normalized.replaceFirst("(?i)^desktop/?", "") : normalized;
+        String relative = isDesktop ? normalized.replaceFirst("(?i)^desktop/?", "")
+                : isWorkspaceAlias ? normalized.replaceFirst("(?i)^workspace/?", "") : normalized;
         if (relative.matches("^[A-Za-z]:.*") || relative.startsWith("/") || relative.startsWith("//")) {
             throw new IllegalArgumentException("Access denied: use a path inside workspace/ or Desktop/.");
         }
@@ -257,7 +259,7 @@ public class FileSystemService {
         if (!realCandidate.startsWith(realRoot)) {
             throw new IllegalArgumentException("Access denied: symbolic links cannot escape workspace/ or Desktop/.");
         }
-        String alias = isDesktop ? "Desktop" : ".";
+        String alias = isDesktop ? "Desktop" : isWorkspaceAlias ? "workspace" : ".";
         if (!relative.isBlank() && !relative.equals(".")) alias = alias + "/" + relative.replaceAll("^/+", "");
         return new Resolved(root, candidate, alias, isDesktop);
     }
