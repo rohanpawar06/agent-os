@@ -119,6 +119,33 @@ class ChatServiceTest {
     }
 
     @Test
+    void keepsOldFileTasksFromEnablingToolsForANewGreeting() {
+        Path workspace = temporaryDirectory.resolve("workspace");
+        Path desktop = temporaryDirectory.resolve("desktop");
+        FileSystemService fileSystem = new FileSystemService(workspace, desktop);
+        OllamaService ollama = mock(OllamaService.class);
+        SettingsService settings = mock(SettingsService.class);
+        MemoryService memory = mock(MemoryService.class);
+        when(ollama.defaultModel()).thenReturn("qwen2.5");
+        when(ollama.chatWithTools(anyString(), anyList(), anyList())).thenAnswer(invocation -> {
+            List<Map<String, Object>> offeredTools = invocation.getArgument(2);
+            assertThat(offeredTools).isEmpty();
+            return Map.of("intent", "chat", "answer", "Hello! How can I help?");
+        });
+        when(settings.getSelectedModel("qwen2.5")).thenReturn("qwen2.5");
+        ChatService service = new ChatService(ollama, fileSystem, settings, memory,
+                JsonMapper.builder().build(), new ToolDispatchService(fileSystem));
+        List<ChatRequest.ChatMessage> history = List.of(
+                new ChatRequest.ChatMessage("user", "Create a text file in the workspace."),
+                new ChatRequest.ChatMessage("assistant", "Done."));
+
+        var result = service.chat(new ChatRequest("hi", history));
+
+        assertThat(result.get("intent")).isEqualTo("chat");
+        assertThat(result.get("answer")).isEqualTo("Hello! How can I help?");
+    }
+
+    @Test
     void addsRelevantSavedTaskOutcomesToTheModelContext() throws Exception {
         Path workspace = Files.createDirectories(temporaryDirectory.resolve("workspace"));
         Path desktop = Files.createDirectories(temporaryDirectory.resolve("desktop"));

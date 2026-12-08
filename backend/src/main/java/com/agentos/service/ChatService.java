@@ -168,10 +168,13 @@ public class ChatService {
     }
 
     private List<Map<String, Object>> toolsForRequest(String message, List<ChatRequest.ChatMessage> history) {
-        String request = history.stream().filter(item -> "user".equals(item.role()))
-                .map(ChatRequest.ChatMessage::content)
-                .reduce("", (left, right) -> left + "\n" + right) + "\n" + message;
-        request = request.toLowerCase(Locale.ROOT);
+        String current = message.toLowerCase(Locale.ROOT);
+        String request = current;
+        if (current.matches("(?s).*\\b(?:it|that|there|those|same)\\b.*")) {
+            String previousUserMessage = history.stream().filter(item -> "user".equals(item.role()))
+                    .map(ChatRequest.ChatMessage::content).reduce((left, right) -> right).orElse("");
+            request = previousUserMessage.toLowerCase(Locale.ROOT) + "\n" + current;
+        }
         boolean operation = request.matches("(?s).*(?:\\bcreate\\b|\\bmake\\b|\\bwrite\\b|\\badd\\b|\\bsave\\b|\\bput\\b|\\bread\\b|\\bopen\\b|\\bview\\b|\\blist\\b|\\bshow\\b|\\bcheck\\b|\\bfind\\b|\\bsearch\\b|\\bdelete\\b|\\bremove\\b|\\bcopy\\b|\\bmove\\b|\\brename\\b|\\bsend\\b|\\bdraft\\b|\\bschedule\\b|\\bupdate\\b|\\bcapture\\b|\\bclick\\b|\\brun\\b|\\bquery\\b|\\bfilter\\b|\\bappend\\b).*" )
                 || request.matches("(?s).*(?:file|folder|directory|document|spreadsheet|csv|email|gmail|calendar|event|website|browser|terminal|database|table|api integration).*" );
         if (!operation) return List.of();
@@ -185,7 +188,7 @@ public class ChatService {
         else if (request.matches("(?s).*(?:database|table|sql).*")) family = "databases";
         else if (request.matches("(?s).*(?:api integration|approved api|service endpoint).*")) family = "integrations";
         else if (request.matches("(?s).*(?:document|markdown).*")) family = "documents";
-        else if (request.matches("(?s).*(?:file|folder|directory).*")) family = "filesystem";
+        else if (request.matches("(?s).*(?:file|folder|directory|desktop).*")) family = "filesystem";
         else if (request.matches("(?s).*(?:web search|search the web|look up online).*")) family = "web";
         if (family == null) return toolDispatch.tools();
         String selectedFamily = family;
