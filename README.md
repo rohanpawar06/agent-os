@@ -25,7 +25,7 @@ Files, documents, spreadsheets, optional web search, configured API integrations
 
 ## Local development
 
-Requirements: Node.js 20+, Java 21+, Maven, and Ollama.
+Requirements: Node.js 20+, Java 21+, Maven, and Ollama. On Windows, the development launcher automatically selects a JDK installed under `Program Files\Java` when `JAVA_HOME` is unset.
 
 From the repository folder, install the dependencies once:
 

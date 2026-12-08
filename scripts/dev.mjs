@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createConnection } from "node:net";
 import { request as httpRequest } from "node:http";
-import { readFile, writeFile } from "node:fs/promises";
+import { access, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const isWindows = process.platform === "win32";
@@ -17,6 +17,42 @@ function startCommand(command, args, options) {
     return spawn("cmd.exe", ["/d", "/s", "/c", [command, ...args].join(" ")], options);
   }
   return spawn(command, args, options);
+}
+
+async function developmentEnvironment() {
+  const environment = { ...process.env };
+  if (!isWindows || environment.JAVA_HOME) return environment;
+
+  const roots = [...new Set([environment.ProgramFiles, environment["ProgramFiles(x86)"]].filter(Boolean))];
+  const candidates = [];
+  for (const root of roots) {
+    const javaDirectory = path.join(root, "Java");
+    let entries;
+    try {
+      entries = await readdir(javaDirectory, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^jdk(?:[-_]|$)/i.test(entry.name)) continue;
+      const candidate = path.join(javaDirectory, entry.name);
+      try {
+        await access(path.join(candidate, "bin", "java.exe"));
+        candidates.push(candidate);
+      } catch {
+        // Ignore incomplete JDK directories.
+      }
+    }
+  }
+
+  candidates.sort((left, right) => path.basename(right).localeCompare(path.basename(left), undefined, { numeric: true, sensitivity: "base" }));
+  if (candidates.length === 0) return environment;
+
+  environment.JAVA_HOME = candidates[0];
+  const pathKey = Object.keys(environment).find((key) => key.toLowerCase() === "path") ?? "PATH";
+  environment[pathKey] = `${path.join(candidates[0], "bin")};${environment[pathKey] ?? ""}`;
+  console.log(`Using detected JDK at ${environment.JAVA_HOME}.`);
+  return environment;
 }
 
 let backend;
@@ -139,6 +175,7 @@ async function loadDevInstanceId() {
 }
 
 try {
+  const childEnvironment = await developmentEnvironment();
   process.env.AGENTOS_DEV_INSTANCE_ID = await loadDevInstanceId();
   const selectedBackend = await selectBackend();
   backendPort = selectedBackend.port;
@@ -152,7 +189,7 @@ try {
       cwd: process.cwd(),
       stdio: "inherit",
       env: {
-        ...process.env,
+        ...childEnvironment,
         AGENTOS_BACKEND_PORT: String(backendPort),
         AGENTOS_DEV_INSTANCE_ID: process.env.AGENTOS_DEV_INSTANCE_ID,
         AGENTOS_FRONTEND_ORIGINS: process.env.AGENTOS_FRONTEND_ORIGINS ?? "http://127.0.0.1:*,http://localhost:*",
