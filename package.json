@@ -6,11 +6,11 @@
   "directories": { "doc": "docs" },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "npm run build --prefix ./agent-core && mvn -f backend/pom.xml package && npm run build --prefix ./frontend",
-    "typecheck": "npm run typecheck --prefix ./agent-core && mvn -f backend/pom.xml -DskipTests compile && npm run typecheck --prefix ./frontend",
-    "backend:dev": "mvn -f backend/pom.xml spring-boot:run",
-    "backend:build": "mvn -f backend/pom.xml package",
-    "backend:test": "mvn -f backend/pom.xml test",
+    "build": "npm run build --prefix ./agent-core && node scripts/maven.mjs -f backend/pom.xml package && npm run build --prefix ./frontend",
+    "typecheck": "npm run typecheck --prefix ./agent-core && node scripts/maven.mjs -f backend/pom.xml -DskipTests compile && npm run typecheck --prefix ./frontend",
+    "backend:dev": "node scripts/maven.mjs -f backend/pom.xml spring-boot:run",
+    "backend:build": "node scripts/maven.mjs -f backend/pom.xml package",
+    "backend:test": "node scripts/maven.mjs -f backend/pom.xml test",
     "agent": "npm run agent --prefix ./agent-core --",
     "companion": "npm start --prefix ./companion"
   },
