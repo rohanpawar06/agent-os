@@ -104,7 +104,7 @@ public class CapabilityCatalogService {
 
     private static Map<String, Object> connector(String id, String name, String description, String configuration, List<String> toolNames) {
         List<Map<String, Object>> entries = toolNames.stream().map(tool -> Map.<String, Object>of(
-                "name", tool, "description", "Connector operation is not enabled in this build.", "enabled", false, "status", "requires_connector")).toList();
+                "name", tool, "description", "Configure this tenant's connector or companion to enable the operation.", "enabled", false, "status", "requires_connector")).toList();
         return Map.of("id", id, "name", name, "description", description, "configuration", configuration,
                 "status", "requires_connector", "tools", entries, "enabledToolCount", 0);
     }
