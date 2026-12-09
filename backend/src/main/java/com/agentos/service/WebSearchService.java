@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class WebSearchService {
     private final RestClient client;
     private final AgentOsAccessPolicy accessPolicy;
 
+    @Autowired
     public WebSearchService(@Value("${agentos.web-search.api-key:}") String apiKey, AgentOsAccessPolicy accessPolicy) {
         this(apiKey, accessPolicy, clientBuilder());
     }
