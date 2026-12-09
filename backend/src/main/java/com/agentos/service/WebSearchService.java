@@ -24,13 +24,20 @@ public class WebSearchService {
     private final AgentOsAccessPolicy accessPolicy;
 
     public WebSearchService(@Value("${agentos.web-search.api-key:}") String apiKey, AgentOsAccessPolicy accessPolicy) {
+        this(apiKey, accessPolicy, clientBuilder());
+    }
+
+    WebSearchService(String apiKey, AgentOsAccessPolicy accessPolicy, RestClient.Builder clientBuilder) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.accessPolicy = accessPolicy;
+        this.client = clientBuilder.build();
+    }
+
+    private static RestClient.Builder clientBuilder() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(8));
         factory.setReadTimeout(Duration.ofSeconds(30));
-        this.client = RestClient.builder().baseUrl("https://ollama.com")
-                .requestFactory(factory).build();
+        return RestClient.builder().baseUrl("https://ollama.com").requestFactory(factory);
     }
 
     public boolean configured() {
